@@ -9,7 +9,7 @@ app.use('/', webhookRoutes);
 
 app.get('/', (req, res) => {
   res.send(`<pre>Nothing to see here.
-Checkout README.md to start.</pre>`);
+Checkout README.md to start from App.js con Norber.</pre>`);
 });
 
 app.listen(config.PORT, () => {

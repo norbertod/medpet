@@ -2,7 +2,15 @@ import axios from 'axios';
 import config from '../config/env.js';
 
 class WhatsAppService {
+  // normalizePhone(to) {
+  //   if (to.startsWith("549") && to.length === 13) {
+  //     return to.replace(/^549/, "54");
+  //   }
+  //   return to;
+  // }
+
   async sendMessage(to, body, messageId) {
+    //const toNumber = this.normalizePhone(to);
     try {
       await axios({
         method: 'POST',

@@ -96,7 +96,7 @@ app.get("/webhook", (req, res) => {
 
 app.get("/", (req, res) => {
   res.send(`<pre>Nothing to see here.
-Checkout README.md to start.</pre>`);
+Checkout README.md to start from Server.</pre>`);
 });
 
 app.listen(PORT, () => {
