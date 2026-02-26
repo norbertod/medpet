@@ -7,9 +7,12 @@ class MessageHandler {
       const incomingMessage = message.text.body.toLowerCase().trim();
       const fromNumber = phoneHelper.formatNumber(message.from);
 
-      if(this.isGreeting(incomingMessage)) {
+      if(this.isGreeting(incomingMessage)) 
+      {
         await this.sendwelcomeMessage(fromNumber, message.id, senderInfo);
         await this.sendwelcomeMenu(fromNumber);
+      }else if(incomingMessage === 'media') {
+        await this.sendMedia(fromNumber);
       }else {
         const response = `Echo: ${message.text.body}`;
         await whatsappService.sendMessage(fromNumber, response, message.id);
@@ -88,6 +91,26 @@ class MessageHandler {
         response = 'Opción no reconocida. Por favor, elige una opción válida.';
     }
     await whatsappService.sendMessage(to, response);
+  }
+
+  async sendMedia(to){
+    // const mediaUrl = 'https://s3.amazonaws.com/gndx.dev/medpet-audio.aac';
+    // const caption = 'Bienvenida';
+    // const type = 'audio';
+
+    // const mediaUrl = 'https://s3.amazonaws.com/gndx.dev/medpet-imagen.png';
+    // const caption = 'Esto es una Imagen!';
+    // const type = 'image';
+
+    // const mediaUrl = 'https://s3.amazonaws.com/gndx.dev/medpet-video.mp4';
+    // const caption = 'Esto es una video!';
+    // const type = 'video';
+
+    const mediaUrl = 'https://s3.amazonaws.com/gndx.dev/medpet-file.pdf';
+    const caption = 'Esto es un PDF!';
+    const type = 'document';
+
+    await whatsappService.sendMediaMessage(to, type, mediaUrl, caption);
   }
 }
 

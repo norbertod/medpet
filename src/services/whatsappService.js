@@ -84,7 +84,7 @@ class WhatsAppService {
           mediaObject.image = { link: mediaUrl, caption };
           break;
         case 'audio':
-          mediaObject.audio = { link: mediaUrl, caption };
+          mediaObject.audio = { link: mediaUrl };
           break;
         case 'video':
           mediaObject.video = { link: mediaUrl, caption };
