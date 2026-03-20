@@ -1,26 +1,37 @@
 import whatsappService from './whatsappService.js';
+import appendToSheet from './googleSheetsService.js';
+
 import phoneHelper from '../utils/phoneHelper.js';
+import openAiService from './openAiService.js';
 
 class MessageHandler {
-  async handleIncomingMessage(message, senderInfo) {
+
+  constructor() {
+    this.appointmentState = {};
+    this.assistandState = {};
+  }
+
+ async handleIncomingMessage(message, senderInfo) {
+   const fromNumber = phoneHelper.formatNumber(message.from);
     if (message?.type === 'text') {
       const incomingMessage = message.text.body.toLowerCase().trim();
-      const fromNumber = phoneHelper.formatNumber(message.from);
-
-      if(this.isGreeting(incomingMessage)) 
-      {
-        await this.sendwelcomeMessage(fromNumber, message.id, senderInfo);
-        await this.sendwelcomeMenu(fromNumber);
-      }else if(incomingMessage === 'media') {
+      if(this.isGreeting(incomingMessage)){
+        await this.sendWelcomeMessage(fromNumber, message.id, senderInfo);
+        await this.sendWelcomeMenu(fromNumber);
+      } else if(incomingMessage === 'media') {
         await this.sendMedia(fromNumber);
-      }else {
-        const response = `Echo: ${message.text.body}`;
-        await whatsappService.sendMessage(fromNumber, response, message.id);
-      }      
+      } else if (this.appointmentState[fromNumber]) {
+        await this.handleAppointmentFlow(fromNumber, incomingMessage);
+      } else if(this.assistandState[fromNumber]) {
+        await this.handleAssistantFlow(fromNumber, incomingMessage);
+      }
+      else {
+        await this.handleMenuOption(fromNumber, incomingMessage);
+      }
       await whatsappService.markAsRead(message.id);
-    } else if(message?.type === 'interactive') {
-      const option = message.interactive?.button_reply?.title.toLowerCase().trim();
-      await this.handleMenuOption(phoneHelper.formatNumber(message.from), option);
+    } else if (message?.type === 'interactive') {
+      const option = message?.interactive?.button_reply?.title.toLowerCase().trim();
+      await this.handleMenuOption(fromNumber, option);
       await whatsappService.markAsRead(message.id);
     }
   }
@@ -39,14 +50,14 @@ class MessageHandler {
     }
   }
 
-  async sendwelcomeMessage(to, messageId, senderInfo) {
+  async sendWelcomeMessage(to, messageId, senderInfo) {
     const name = this.getSenderName(senderInfo)
     const welcomeMessage = `Hola ${name}, Bienvenido a MEDPET , Tu tienda de mascotas en linea.
 ¿En qué podemos ayudarte hoy?`;
     await whatsappService.sendMessage(to, welcomeMessage, messageId);
   }
 
-  async sendwelcomeMenu(to) {
+  async sendWelcomeMenu(to) {
     const menuMessage = "Elije una opcion";
     const buttons = [
       {
@@ -79,14 +90,20 @@ class MessageHandler {
     let response;
     switch (option) {
       case 'agendar':
-        response = 'Agendar una Cita';
+        this.appointmentState[to] = { step: 'name' }
+        response = "Por favor, ingresa tu nombre:";
         break;
       case 'consultar':
+        this.assistandState[to] = { step: 'question' };
         response = 'Realiza tu Consulta';
         break;
       case 'ubicacion':
         response = 'Esta es nuestra ubicacion';
         break;
+      case 'emergencia':
+          response = 'Si estoy es una emergencia, por favor contacta a este numero: +1234567890';
+          await this.sendContact(to);
+          break;
       default:
         response = 'Opción no reconocida. Por favor, elige una opción válida.';
     }
@@ -111,6 +128,134 @@ class MessageHandler {
     const type = 'document';
 
     await whatsappService.sendMediaMessage(to, type, mediaUrl, caption);
+  }
+
+  completeAppointment(to) {
+    const apointment = this.appointmentState[to];
+    // /Libera la memoria de lo que estaba antes
+    if(apointment) {
+      delete this.appointmentState[to];
+    }
+
+    const userData = [
+      to,
+      apointment.name,
+      apointment.petName,
+      apointment.petType,
+      apointment.reason,
+      new Date().toISOString()
+    ];
+    //console.log('Cita Completa:', userData);
+    appendToSheet(userData);
+
+    return `Gracias por agendar tu cita.
+    Resumen de tu cita:
+    Nombre: ${apointment.name}
+    Nombre de la Mascota: ${apointment.petName}
+    Tipo de Mascota: ${apointment.petType}
+    Motivo de Consulta: ${apointment.reason}
+    
+    Nos pondremos en contacto contigo pronto para confirmar la fecha y hora de tu cita.`;
+  }
+
+  async handleAppointmentFlow(to, message) {
+    const state = this.appointmentState[to];
+    let response;
+
+    switch (state.step) {
+      case 'name':
+        state.name = message;
+        state.step = 'petName';
+        response = "Gracias, Ahora, Cual es el nombre de tu Mascota?"
+        break;
+      case 'petName':
+        state.petName = message;
+        state.step = 'petType';
+        response = 'Que tipo de mascota es? (por ejemplo: perro, gato, huron, etc.)'
+        break;
+      case 'petType':
+        state.petType = message;
+        state.step = 'reason';
+        response = 'Cual es el motivo de la Consulta?';
+        break;
+      case 'reason':
+        state.reason = message;
+        response = this.completeAppointment(to);
+        break;
+    }
+    await whatsappService.sendMessage(to, response);
+  }
+
+  async handleAssistantFlow(to, message) {
+    const state = this.assistandState[to];
+    let response;
+    
+    const menuMessage = "¿La respuesta fue de tu ayuda?";
+    const buttons = [
+      { type: 'reply', reply: { id: 'option_4', title: "Si, Gracias" } },
+      { type: 'reply', reply: { id: 'option_5', title: 'Hacer otra pregunta'}},
+      { type: 'reply', reply: { id: 'option_6', title: 'Emergencia'}}
+    ];
+
+    if (state.step === 'question') {
+      console.log('Llamando a OpenAI con:', message);
+      response = await openAiService(message);
+      console.log('Respuesta de OpenAI:', response);
+    }
+
+    delete this.assistandState[to];
+    await whatsappService.sendMessage(to, response || 'Lo siento, no pude procesar tu consulta.');
+    await whatsappService.sendInteractiveButtons(to, menuMessage, buttons);
+  }
+
+  async sendContact(to) {
+    const contact = {
+      addresses: [
+        {
+          street: "123 Calle de las Mascotas",
+          city: "Ciudad",
+          state: "Estado",
+          zip: "12345",
+          country: "País",
+          country_code: "PA",
+          type: "WORK"
+        }
+      ],
+      emails: [
+        {
+          email: "contacto@medpet.com",
+          type: "WORK"
+        }
+      ],
+      name: {
+        formatted_name: "MedPet Contacto",
+        first_name: "MedPet",
+        last_name: "Contacto",
+        middle_name: "",
+        suffix: "",
+        prefix: ""
+      },
+      org: {
+        company: "MedPet",
+        department: "Atención al Cliente",
+        title: "Representante"
+      },
+      phones: [
+        {
+          phone: "+1234567890",
+          wa_id: "1234567890",
+          type: "WORK"
+        }
+      ],
+      urls: [
+        {
+          url: "https://www.medpet.com",
+          type: "WORK"
+        }
+      ]
+    };
+
+    await whatsappService.sendContactMessage(to, contact);
   }
 }
 
