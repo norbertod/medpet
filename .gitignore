@@ -1,2 +1,6 @@
 node_modules/
 .env
+.claude/
+
+src/credentials/credentials.json
+src/config/env.js
