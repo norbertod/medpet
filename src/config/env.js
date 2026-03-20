@@ -7,7 +7,7 @@ export default {
   API_TOKEN: process.env.API_TOKEN,
   BUSINESS_PHONE: process.env.BUSINESS_PHONE,
   API_VERSION: process.env.API_VERSION,
-  BASE_URL: process.env.BASE_URL || 'https://graph.facebook.com',
+  BASE_URL: process.env.BASE_URL,
   PORT: process.env.PORT || 3000,
   CHATGPT_API_KEY: process.env.CHATGPT_API_KEY,
 };

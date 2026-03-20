@@ -11,18 +11,19 @@ class MessageHandler {
     this.assistandState = {};
   }
 
- async handleIncomingMessage(message, senderInfo) {
-   const fromNumber = phoneHelper.formatNumber(message.from);
+  async handleIncomingMessage(message, senderInfo) {
+    const fromNumber = phoneHelper.formatNumber(message.from);
+    console.log('message.from original:', message.from, '→ formateado:', fromNumber);
     if (message?.type === 'text') {
       const incomingMessage = message.text.body.toLowerCase().trim();
-      if(this.isGreeting(incomingMessage)){
+      if (this.isGreeting(incomingMessage)) {
         await this.sendWelcomeMessage(fromNumber, message.id, senderInfo);
         await this.sendWelcomeMenu(fromNumber);
-      } else if(incomingMessage === 'media') {
+      } else if (incomingMessage === 'media') {
         await this.sendMedia(fromNumber);
       } else if (this.appointmentState[fromNumber]) {
         await this.handleAppointmentFlow(fromNumber, incomingMessage);
-      } else if(this.assistandState[fromNumber]) {
+      } else if (this.assistandState[fromNumber]) {
         await this.handleAssistantFlow(fromNumber, incomingMessage);
       }
       else {
@@ -30,20 +31,21 @@ class MessageHandler {
       }
       await whatsappService.markAsRead(message.id);
     } else if (message?.type === 'interactive') {
-      const option = message?.interactive?.button_reply?.title.toLowerCase().trim();
+      //const option = message?.interactive?.button_reply?.title.toLowerCase().trim();
+      const option = message?.interactive?.button_reply.id;
       await this.handleMenuOption(fromNumber, option);
       await whatsappService.markAsRead(message.id);
     }
   }
 
   isGreeting(message) {
-    const greetings = ['hola', 'hello', 'hi', 'hey','buenos días', 'buenas tardes', 'buenas noches'];
+    const greetings = ['hola', 'hello', 'hi', 'hey', 'buenos días', 'buenas tardes', 'buenas noches'];
     return greetings.includes(message);
   }
 
   getSenderName(senderInfo) {
     try {
-      return senderInfo?.profile?.name || senderInfo.wa_id || "";      
+      return senderInfo?.profile?.name || senderInfo.wa_id || "";
     } catch (error) {
       console.log(error);
       console.log(senderInfo);
@@ -89,28 +91,28 @@ class MessageHandler {
   async handleMenuOption(to, option) {
     let response;
     switch (option) {
-      case 'agendar':
+      case 'option_1':
         this.appointmentState[to] = { step: 'name' }
         response = "Por favor, ingresa tu nombre:";
         break;
-      case 'consultar':
+      case 'option_2':
         this.assistandState[to] = { step: 'question' };
-        response = 'Realiza tu Consulta';
-        break;
-      case 'ubicacion':
-        response = 'Esta es nuestra ubicacion';
-        break;
-      case 'emergencia':
-          response = 'Si estoy es una emergencia, por favor contacta a este numero: +1234567890';
-          await this.sendContact(to);
-          break;
+        response = "Realiza tu consulta";
+        break
+      case 'option_3':
+        response = 'Te esperamos en nuestra sucursal.';
+        await this.sendLocation(to);
+        break
+      case 'option_6':
+        response = "Si esto es una emergencia, te invitamos a llamar a nuestra linea de atención"
+        await this.sendContact(to);
       default:
-        response = 'Opción no reconocida. Por favor, elige una opción válida.';
+        response = "Lo siento, no entendí tu selección, Por Favor, elige una de las opciones del menú."
     }
     await whatsappService.sendMessage(to, response);
   }
 
-  async sendMedia(to){
+  async sendMedia(to) {
     // const mediaUrl = 'https://s3.amazonaws.com/gndx.dev/medpet-audio.aac';
     // const caption = 'Bienvenida';
     // const type = 'audio';
@@ -133,7 +135,7 @@ class MessageHandler {
   completeAppointment(to) {
     const apointment = this.appointmentState[to];
     // /Libera la memoria de lo que estaba antes
-    if(apointment) {
+    if (apointment) {
       delete this.appointmentState[to];
     }
 
@@ -189,12 +191,12 @@ class MessageHandler {
   async handleAssistantFlow(to, message) {
     const state = this.assistandState[to];
     let response;
-    
+
     const menuMessage = "¿La respuesta fue de tu ayuda?";
     const buttons = [
       { type: 'reply', reply: { id: 'option_4', title: "Si, Gracias" } },
-      { type: 'reply', reply: { id: 'option_5', title: 'Hacer otra pregunta'}},
-      { type: 'reply', reply: { id: 'option_6', title: 'Emergencia'}}
+      { type: 'reply', reply: { id: 'option_5', title: 'Hacer otra pregunta' } },
+      { type: 'reply', reply: { id: 'option_6', title: 'Emergencia' } }
     ];
 
     if (state.step === 'question') {
@@ -256,6 +258,15 @@ class MessageHandler {
     };
 
     await whatsappService.sendContactMessage(to, contact);
+  }
+
+  async sendLocation(to) {
+    const latitude = 6.2071694;
+    const longitude = -75.574607;
+    const name = 'Platzi Medellín';
+    const address = 'Cra. 43A #5A - 113, El Poblado, Medellín, Antioquia.'
+
+    await whatsappService.sendLocationMessage(to, latitude, longitude, name, address);
   }
 }
 

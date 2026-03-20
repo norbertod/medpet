@@ -1,11 +1,5 @@
 import sendToWhatsApp from './httpRequest/sendToWhatsApp.js';
 class WhatsAppService {
-  // normalizePhone(to) {
-  //   if (to.startsWith("549") && to.length === 13) {
-  //     return to.replace(/^549/, "54");
-  //   }
-  //   return to;
-  // }
 
   async sendMessage(to, body, messageId) {
     const data = {
@@ -81,6 +75,22 @@ class WhatsAppService {
       to,
       type: 'contacts',
       contacts: [contact],
+    };
+
+    await sendToWhatsApp(data);
+  }
+
+  async sendLocationMessage(to, latitude, longitude, name, address) {
+    const data = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'location',
+      location: {
+        latitude: latitude,
+        longitude: longitude,
+        name: name,
+        address: address
+      }
     };
 
     await sendToWhatsApp(data);
